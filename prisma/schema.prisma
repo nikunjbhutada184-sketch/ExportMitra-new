@@ -37,6 +37,7 @@ model User {
   updatesCreated          Update[]          @relation("updatesCreated")
   businessProfile         BusinessProfile?
   reminders               DocumentReminder[]
+  chaAssignments          CHAAssignment[]
 }
 
 // === Business Profile (Master editable profile) ===
@@ -249,5 +250,31 @@ model DocumentReminder {
   status       String   @default("active") // active | expiring-soon | expired
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+// === CHA Assignments (Logistics) ===
+
+model CHAAssignment {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  chaName         String
+  chaEmail        String?
+  chaPhone        String?
+  chaFees         String?
+  shippingMode    String            // Sea | Air | Multimodal
+  routeOrigin     String
+  routeDestination String
+  estDays         Int?
+  costPerKg       Int?
+  totalCost       Int?
+  destCountry     String?
+  productType     String?
+  weight          Int?
+  shipDateFrom    String?
+  shipDateTo      String?
+  status          String   @default("assigned") // assigned | in-progress | completed
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 

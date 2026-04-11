@@ -7,12 +7,13 @@ import {
   LayoutDashboard, ShieldCheck, FileText, BarChart3,
   Bell, Settings, ChevronLeft, ChevronRight, Users,
   FolderOpen, UserPlus, Activity, Building2, User,
-  Lock
+  Lock, Ship, Anchor
 } from 'lucide-react';
 
 const businessNav = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Compliance', href: '/compliance', icon: ShieldCheck, gated: true },
+  { label: 'Logistics', href: '/logistics', icon: Ship, gated: true },
   { label: 'Documents', href: '/documents', icon: FileText },
   { label: 'BI Tools', href: '/bi-tools', icon: BarChart3, gated: true },
   { label: 'Profile', href: '/profile', icon: User },
@@ -33,6 +34,7 @@ const adminNav = [
   { label: 'Consultant', href: '/admin/ca', icon: Building2 },
   { label: 'User', href: '/admin/users', icon: Users },
   { label: 'Assign Consultant', href: '/admin/ca-assign', icon: UserPlus },
+  { label: 'CHA Assignments', href: '/admin/cha-assignments', icon: Anchor },
   { label: 'Recent Activities', href: '/admin/activities', icon: Activity },
   { label: 'Updates', href: '/admin/updates', icon: Bell },
   { label: 'Settings', href: '/settings', icon: Settings },

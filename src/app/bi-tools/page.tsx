@@ -177,29 +177,7 @@ export default function BIToolsPage() {
         // Build product list
         const productList: ExportProduct[] = [];
 
-        // Primary product from goods details
-        if (bp.exportMode === 'Goods' || bp.exportMode === 'Both') {
-          const goodsName = bp.goodsType === 'Other' ? (bp.goodsTypeOther || bp.exportOffering || 'Primary Product') : (bp.goodsType || bp.exportOffering || 'Primary Product');
-          productList.push({
-            id: 'primary-goods',
-            name: goodsName,
-            code: bp.goodsProductCode || '',
-            type: 'HS',
-          });
-        }
-
-        // Primary product from service details
-        if (bp.exportMode === 'Services' || bp.exportMode === 'Both') {
-          const serviceName = bp.serviceType === 'Other' ? (bp.serviceTypeOther || bp.exportOffering || 'Primary Service') : (bp.serviceType || bp.exportOffering || 'Primary Service');
-          productList.push({
-            id: 'primary-service',
-            name: serviceName,
-            code: bp.serviceAccountingCode || '',
-            type: 'SAC',
-          });
-        }
-
-        // Additional products from exportProducts JSON
+        // Specific products from exportProducts JSON
         if (bp.exportProducts) {
           try {
             const parsed = JSON.parse(bp.exportProducts) as ExportProduct[];
@@ -209,6 +187,29 @@ export default function BIToolsPage() {
               }
             });
           } catch { /* ignore parse errors */ }
+        }
+
+        // If no specific products, fallback to primary products
+        if (productList.length === 0) {
+          if (bp.exportMode === 'Goods' || bp.exportMode === 'Both') {
+            const goodsName = bp.goodsType === 'Other' ? (bp.goodsTypeOther || bp.exportOffering || 'Primary Product') : (bp.goodsType || bp.exportOffering || 'Primary Product');
+            productList.push({
+              id: 'primary-goods',
+              name: goodsName,
+              code: bp.goodsProductCode || '',
+              type: 'HS',
+            });
+          }
+
+          if (bp.exportMode === 'Services' || bp.exportMode === 'Both') {
+            const serviceName = bp.serviceType === 'Other' ? (bp.serviceTypeOther || bp.exportOffering || 'Primary Service') : (bp.serviceType || bp.exportOffering || 'Primary Service');
+            productList.push({
+              id: 'primary-service',
+              name: serviceName,
+              code: bp.serviceAccountingCode || '',
+              type: 'SAC',
+            });
+          }
         }
 
         // Fallback: if no products, use businessCategory

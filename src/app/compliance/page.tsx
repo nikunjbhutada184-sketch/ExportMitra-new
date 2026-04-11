@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, AlertTriangle, Send, Info, Sparkles, Loader2, Download, Plus, Calendar, Bell, X, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Clock, AlertTriangle, Send, Info, Sparkles, Loader2, Download, Plus, Calendar, Bell, X, RotateCcw, Ship } from 'lucide-react';
 import ProfileGate from '@/components/layout/ProfileGate';
+import ShippingRecommendationModal from '@/components/shipping/ShippingRecommendationModal';
 
 interface ChecklistItem {
   id: string;
@@ -43,6 +44,10 @@ export default function CompliancePage() {
   const [requesting, setRequesting] = useState<string | null>(null);
   const [markingHave, setMarkingHave] = useState<string | null>(null);
   const [resetting, setResetting] = useState<string | null>(null);
+  
+  // Shipping feature
+  const [showShippingModal, setShowShippingModal] = useState(false);
+  const [profileData, setProfileData] = useState<any>(null);
 
   // Reminders state
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -54,10 +59,12 @@ export default function CompliancePage() {
     Promise.all([
       fetch('/api/checklist').then((r) => r.json()),
       fetch('/api/reminders').then((r) => r.json()),
+      fetch('/api/profile').then((r) => r.json()),
     ])
-      .then(([checklistData, reminderData]) => {
+      .then(([checklistData, reminderData, profileRes]) => {
         setItems(checklistData.items || []);
         setReminders(reminderData.reminders || []);
+        setProfileData(profileRes.profile || null);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -277,6 +284,19 @@ export default function CompliancePage() {
         </div>
       )}
 
+      {/* Shipping Feature Call-to-Action (Always visible for testing) */}
+      <div className="glass-card animate-in" style={{ marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', background: 'linear-gradient(135deg, rgba(167,139,250,0.1), rgba(0,180,216,0.1))' }}>
+        <div>
+          <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Ship size={20} style={{ color: 'var(--accent-primary)' }} /> Shipping Logistics
+          </h3>
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Get AI-powered shipping recommendations based on your profile.</p>
+        </div>
+        <button className="btn btn-primary" onClick={() => setShowShippingModal(true)} style={{ padding: '10px 20px', whiteSpace: 'nowrap' }}>
+          Get Recommendations
+        </button>
+      </div>
+
       {message && (
         <div className={`alert alert-${message.type} animate-in`} style={{ marginBottom: 20 }}>
           {message.type === 'success' ? <CheckCircle2 size={16} /> : <Info size={16} />} {message.text}
@@ -464,6 +484,12 @@ export default function CompliancePage() {
           </div>
         )}
       </div>
+
+      <ShippingRecommendationModal 
+        isOpen={showShippingModal} 
+        onClose={() => setShowShippingModal(false)} 
+        profile={profileData} 
+      />
     </ProfileGate>
   );
 }

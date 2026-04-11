@@ -2,7 +2,7 @@ import { BUSINESS_TYPE_DOCUMENTS } from "@/data/export-documents/commonDocuments
 import { HS_CATEGORY_MAP } from "@/data/export-documents/hsCategoryMap";
 import { CATEGORY_DOCUMENTS } from "@/data/export-documents/categoryDocuments";
 import { PRODUCT_SPECIFIC_DOCUMENTS } from "@/data/export-documents/productSpecificDocuments";
-import { COUNTRY_DOCUMENTS } from "@/data/export-documents/countryDocuments";
+import { getCountryImportDocuments } from "@/data/export-documents/countryDocuments";
 import { CONDITIONAL_RULES } from "@/data/export-documents/conditionalRules";
 
 type Result = {
@@ -60,7 +60,7 @@ export function getExportDocuments(
   const productSpecific = Array.from(new Set([...hsProductDocs, ...categoryDocs]));
 
   // Country-specific documents
-  const countrySpecific = COUNTRY_DOCUMENTS[country] ?? [];
+  const countrySpecific = getCountryImportDocuments(country, resolvedBusinessCategory);
 
   // Conditional rules
   const conditional = CONDITIONAL_RULES

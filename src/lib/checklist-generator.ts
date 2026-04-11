@@ -5,7 +5,7 @@ import { BUSINESS_TYPE_DOCUMENTS, DocumentTemplate } from '@/data/export-documen
 import { CATEGORY_DOCUMENTS } from '@/data/export-documents/categoryDocuments';
 import { PRODUCT_SPECIFIC_DOCUMENTS } from '@/data/export-documents/productSpecificDocuments';
 import { HS_CATEGORY_MAP } from '@/data/export-documents/hsCategoryMap';
-import { COUNTRY_DOCUMENTS } from '@/data/export-documents/countryDocuments';
+import { getCountryImportDocuments } from '@/data/export-documents/countryDocuments';
 import { CONDITIONAL_RULES } from '@/data/export-documents/conditionalRules';
 
 // ======= Types =======
@@ -149,7 +149,13 @@ export function generateSmartChecklist(input: SmartChecklistInput): Array<Checkl
   }
 
   // 2d. Country-specific documents
-  const countryDocs = COUNTRY_DOCUMENTS[input.targetCountry] || [];
+  const primaryCountryDocs = getCountryImportDocuments(input.targetCountry, input.businessCategory);
+  const hsCountryDocs = hsResolved.businessCategory && hsResolved.businessCategory !== input.businessCategory 
+      ? getCountryImportDocuments(input.targetCountry, hsResolved.businessCategory) 
+      : [];
+      
+  const countryDocs = Array.from(new Set([...primaryCountryDocs, ...hsCountryDocs]));
+  
   for (const docName of countryDocs) {
     addSpecificDoc(docName, input, availableDocs, seenNames, items);
   }

@@ -1,0 +1,253 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                      String            @id @default(cuid())
+  name                    String
+  email                   String            @unique
+  password                String
+  role                    String            @default("business") // business | ca | admin
+  company                 String?
+  phone                   String?           @unique
+  avatar                  String?
+  onboardingComplete      Boolean           @default(false)
+  profileCompletionPercent Int              @default(0)
+  stage                   Int               @default(1)
+  businessType            String?
+  productCategory         String?
+  industry                String?
+  targetCountry           String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+  notifications           Notification[]
+  documents               Document[]
+  checklistItems          ChecklistItem[]
+  caRequestsSent          CARequest[]       @relation("requester")
+  caRequestsReceived      CARequest[]       @relation("assignedCA")
+  onboardingAnswers       OnboardingAnswer[]
+  documentsUploaded       Document[]        @relation("uploader")
+  docRequestsSent         DocumentRequest[] @relation("docRequester")
+  docRequestsHandled      DocumentRequest[] @relation("docHandler")
+  updatesCreated          Update[]          @relation("updatesCreated")
+  businessProfile         BusinessProfile?
+  reminders               DocumentReminder[]
+}
+
+// === Business Profile (Master editable profile) ===
+
+model BusinessProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // --- Section 1: Business Basics ---
+  businessName       String?
+  legalSetup         String?   // Proprietorship | Partnership | LLP | Pvt Ltd | OPC | Other | Not yet registered
+  legalSetupOther    String?
+  stateInIndia       String?
+  city               String?
+  yearStarted        String?
+  teamSize           String?   // Solo | 2-10 | 11-50 | 51-200 | 200+
+  businessStage      String?   // Idea | Registered not active | Active in India | Active scaling | Exporting occasionally | Exporting regularly
+  revenueBand        String?   // Under 5L | 5-25L | 25L-1Cr | Above 1Cr | Prefer not to say
+
+  // --- Section 2: Current Business in India ---
+  currentOffering    String?   // textarea: what do you currently sell/provide
+  businessCategory   String?   // single select: Food/Agriculture, Textiles, etc.
+  businessCategoryOther String?
+  currentCustomers   String?   // Consumers | Retailers | Distributors | etc. (comma-separated)
+  operatingScope     String?   // Single city | Single state | Multiple states | Pan-India
+  productionCapacity String?   // textarea
+
+  // --- Section 3: Export Intent ---
+  exportMode         String?   // Goods | Services | Both
+  exportOffering     String?   // textarea: what exactly to export
+  exportStatus       String?   // No not yet | Yes occasionally | Yes regularly
+  exportSameAsIndia  String?   // Yes exactly | Similar with changes | Completely different | Not sure
+  exportRole         String?   // We manufacture | We source | Authorized reseller | Intermediary | Mixed
+  likelyBuyer        String?   // Importer | Distributor | Retail | Manufacturer | End customer | etc.
+  hasBuyerLeads      String?   // Yes confirmed | Some leads | No still exploring
+
+  // --- Section 4: Goods Details (if exportMode includes Goods) ---
+  goodsType          String?   // Food product | Agricultural | Textile | etc.
+  goodsTypeOther     String?
+  goodsMaterial      String?   // textarea
+  goodsForm          String?   // Retail-ready | Bulk | Raw | Semi-processed | etc. (comma-separated)
+  goodsTraits        String?   // comma-separated: Perishable, Fragile, etc.
+  goodsRequirements  String?   // comma-separated: Shelf-life, Cold chain, etc.
+  goodsNeedApproval  String?   // Yes | No | Not sure
+  goodsRestricted    String?   // Yes | No | Not sure
+  goodsProductCode   String?
+
+  // --- Section 5: Service Details (if exportMode includes Services) ---
+  serviceType        String?   // Software dev | SaaS | IT support | etc.
+  serviceTypeOther   String?
+  serviceDelivery    String?   // Fully remote | Remote with travel | Freelancers | etc.
+  serviceBilling     String?   // Fixed project | Retainer | Subscription | etc.
+  serviceSensitive   String?   // comma-separated: Financial data, Personal data, etc.
+  serviceForexPayments String?  // Yes | No | Planning to
+
+  // --- Section 6: Market Interests ---
+  hasTargetMarket    String?   // Yes | No I want suggestions
+  targetCountries    String?   // comma-separated country/region names
+  marketReasons      String?   // Why these markets
+
+  // --- Business type from onboarding (maps to User.businessType) ---
+  businessTypeDesc   String?   // Manufacturer | Trader/Distributor | Service Provider | Manufacturer+Trader | Service Provider+Trader
+
+  // --- SAC Code for service exporters ---
+  serviceAccountingCode String?  // SAC code (4-6 digit numeric) for service exports
+
+  // --- Dynamic Export Products List ---
+  exportProducts String? // JSON string containing array of { id, name, code, type: 'HS' | 'SAC' }
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String   @default("info")
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}
+
+model Document {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  uploadedById   String?
+  uploadedBy     User?    @relation("uploader", fields: [uploadedById], references: [id])
+  name           String
+  type           String
+  status         String   @default("pending")
+  fileUrl        String?
+  fileSize       Int?
+  issueDate      DateTime?
+  expiryDate     DateTime?
+  remarks        String?
+  requestedFrom  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model ChecklistItem {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  category      String
+  checklistType String   @default("common")
+  title         String
+  description   String?
+  completed     Boolean  @default(false)
+  docStatus     String   @default("missing") // missing|available|requested|raw-docs-pending|raw-docs-uploaded|in-processing|final-uploaded|completed
+  priority      String   @default("medium")
+  linkedDocType String?
+  dueDate       DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model CARequest {
+  id           String   @id @default(cuid())
+  requesterId  String
+  requester    User     @relation("requester", fields: [requesterId], references: [id])
+  assignedCAId String?
+  assignedCA   User?    @relation("assignedCA", fields: [assignedCAId], references: [id])
+  title        String
+  description  String
+  status       String   @default("submitted")
+  priority     String   @default("medium")
+  category     String
+  response     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model OnboardingAnswer {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  question  String
+  answer    String
+  createdAt DateTime @default(now())
+}
+
+// === NEW: Document Request Workflow ===
+
+model DocumentRequest {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation("docRequester", fields: [userId], references: [id])
+  caId            String?
+  ca              User?        @relation("docHandler", fields: [caId], references: [id])
+  documentType    String       // IEC, GST, FSSAI, etc.
+  documentName    String       // Human-readable name
+  status          String       @default("requested") // requested|raw-docs-pending|raw-docs-uploaded|in-processing|final-uploaded|completed
+  checklistItemId String?      // Links back to the checklist item
+  finalDocUrl     String?      // URL of the final uploaded document
+  finalDocName    String?      // Name of final uploaded document
+  issueDate       DateTime?
+  expiryDate      DateTime?
+  remarks         String?
+  rawDocItems     RawDocItem[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model RawDocItem {
+  id                String          @id @default(cuid())
+  documentRequestId String
+  documentRequest   DocumentRequest @relation(fields: [documentRequestId], references: [id])
+  name              String          // e.g. "Aadhaar Card", "PAN Card"
+  description       String?         // Optional instruction
+  status            String          @default("pending") // pending | uploaded
+  fileUrl           String?
+  uploadedAt        DateTime?
+  createdAt         DateTime        @default(now())
+}
+
+// === Admin-Created Updates ===
+
+model Update {
+  id              String   @id @default(cuid())
+  title           String
+  description     String
+  impact          String?          // How it affects business
+  suggestedAction String?          // What user should do
+  category        String   @default("general") // law | compliance | market | general
+  priority        String   @default("medium")  // low | medium | high
+  industry        String?          // Target industry (optional)
+  country         String?          // Target country (optional)
+  product         String?          // Target product (optional)
+  createdById     String?
+  createdBy       User?    @relation("updatesCreated", fields: [createdById], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// === Document Reminders ===
+
+model DocumentReminder {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  documentName String
+  expiryDate   DateTime
+  note         String?
+  source       String   @default("manual") // manual | auto
+  status       String   @default("active") // active | expiring-soon | expired
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+

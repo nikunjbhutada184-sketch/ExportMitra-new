@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { Upload, FileText, Download, CheckCircle2, Clock, AlertTriangle, File, X, Loader2, Plus, Calendar, Bell } from 'lucide-react';
+import { Upload, FileText, Download, CheckCircle2, Clock, AlertTriangle, File, X, Loader2, Plus, Calendar, Bell, FilePlus } from 'lucide-react';
+import CreateDocuments from './CreateDocuments';
 
 interface RawDocItem {
   id: string; name: string; description: string | null; status: string; fileUrl: string | null;
@@ -36,7 +37,7 @@ export default function DocumentsPage() {
   const [finalDocs, setFinalDocs] = useState<FinalDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ type: string; text: string } | null>(null);
-  const [activeTab, setActiveTab] = useState('raw');
+  const [activeTab, setActiveTab] = useState('create');
   const [uploading, setUploading] = useState<string | null>(null);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -171,6 +172,9 @@ export default function DocumentsPage() {
       </div>
 
       <div className="tabs">
+        <button className={`tab ${activeTab === 'create' ? 'active' : ''}`} onClick={() => setActiveTab('create')}>
+          📝 Create Documents
+        </button>
         <button className={`tab ${activeTab === 'raw' ? 'active' : ''}`} onClick={() => setActiveTab('raw')}>
           📤 Raw Document Requests ({pendingRequests.length})
         </button>
@@ -179,7 +183,9 @@ export default function DocumentsPage() {
         </button>
       </div>
 
-      {activeTab === 'raw' ? (
+      {activeTab === 'create' ? (
+        <CreateDocuments />
+      ) : activeTab === 'raw' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {pendingRequests.length === 0 ? (
             <div className="glass-card no-hover">

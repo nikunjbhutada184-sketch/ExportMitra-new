@@ -51,10 +51,11 @@ If you are on Windows, simply double-click the `setup.bat` file in the root dire
 ---
 
 #### 🛠 Manual Installation
+
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/ExportMitra-new.git
-   cd ExportMitra-new
+   git clone https://github.com/sujitjaju1/echelon-one.git
+   cd echelon-one
    ```
 
 2. **Install dependencies:**
@@ -62,26 +63,45 @@ If you are on Windows, simply double-click the `setup.bat` file in the root dire
    npm install
    ```
 
-3. **Configure Environment Variables:**
-   Create a `.env` file in the root directory if it doesn't exist.
+3. **Configure Environment Variables (`.env`):**
+   Create a `.env` file in the root directory. The following API keys and tokens are **strictly necessary** to utilize all features:
    ```env
-   # .env
-   DATABASE_URL="file:./prisma/dev.db"
-   GROQ_API_KEY="your_groq_api_key_here"
-   ```
+   # Local SQLite Database Connection
+   DATABASE_URL="file:./dev.db"
 
-4. **Initialize the Database:**
+   # Security Token for secure Authentication Sessions
+   JWT_SECRET="your_random_secure_64_character_string_here"
+
+   # External APIs used by the platform
+   GROQ_API_KEY="your_groq_api_key_here"
+   EXCHANGERATE_API_KEY="your_exchangerate_api_key_here"
+   ```
+   **APIs Explained:**
+   - **Groq API** (`GROQ_API_KEY`): Powers the core AI engine (using `llama-3.3-70b-versatile`). It drives dynamic Country Recommendations, Global Demand calculations, Profit Margin analysis, and context-aware compliance instructions.
+   - **ExchangeRate API** (`EXCHANGERATE_API_KEY`): Used for live, multi-currency conversion calculations in the "Currency Checker" tools.
+
+4. **Initialize the Database Schema:**
+   *(Since the local `.db` file is not tracked in Git, you must push the schema locally)*
    ```bash
    npx prisma db push
    ```
 
-5. **Start the Development Server:**
+5. **Seed the Database with Demo Accounts (CRITICAL):**
+   *(If you skip this step, you will face "Invalid Credentials" errors because your database has no users in it!)*
+   ```bash
+   npm run seed
+   ```
+
+6. **Start the Development Server:**
    ```bash
    npm run dev
    ```
 
-6. **Navigate to the app:**
-   Open your browser and enter `http://localhost:3000`.
+7. **Navigate to the App:**
+   Open your browser to `http://localhost:3000`. You can log in using any of the freshly seeded accounts:
+   - **Business Account:** `user@exportmitra.com` | Password: `password123`
+   - **CA Account:** `ca@exportmitra.com` | Password: `password123`
+   - **Admin Account:** `admin@exportmitra.com` | Password: `password123`
 
 ---
 

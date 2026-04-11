@@ -262,7 +262,20 @@ export default function CAPortalPage() {
                   <tbody>
                     {completedRequests.map(req => (
                       <tr key={req.id}>
-                        <td style={{ fontWeight: 500 }}>{req.finalDocName || req.documentName}</td>
+                        <td style={{ fontWeight: 500 }}>
+                          {req.finalDocName || req.documentName}
+                          {(req.finalDocName || '').includes('DigiLocker') && (
+                            <span style={{
+                              display: 'inline-flex', alignItems: 'center', gap: 4,
+                              marginLeft: 8, padding: '2px 8px', borderRadius: 999,
+                              fontSize: 10, fontWeight: 700,
+                              background: 'linear-gradient(135deg, rgba(26,35,126,0.15), rgba(40,53,147,0.15))',
+                              color: '#283593', border: '1px solid rgba(40,53,147,0.3)',
+                            }}>
+                              🔑 DigiLocker
+                            </span>
+                          )}
+                        </td>
                         <td>{req.user.name}</td>
                         <td><span className="badge badge-success">Completed</span></td>
                         <td style={{ fontSize: 12 }}>{req.issueDate ? new Date(req.issueDate).toLocaleDateString() : '—'}</td>

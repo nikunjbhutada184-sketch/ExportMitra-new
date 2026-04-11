@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2, Clock, Send, Info, Sparkles, Loader2, Download,
-  RotateCcw, Globe, Award, RefreshCw, Flag, ChevronDown
+  RotateCcw, Globe, Award, RefreshCw, Flag, ChevronDown, Shield
 } from 'lucide-react';
 import ProfileGate from '@/components/layout/ProfileGate';
 import { COUNTRY_IMPORT_DOCUMENTS } from '@/data/export-documents/countryDocuments';
@@ -78,6 +78,7 @@ export default function CompliancePage() {
   const [markingHave, setMarkingHave] = useState<string | null>(null);
   const [resetting, setResetting] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('indian');
+  const [digiLockerLoading, setDigiLockerLoading] = useState(false);
 
   // Country tab state
   const [profileData, setProfileData] = useState<any>(null);
@@ -155,6 +156,44 @@ export default function CompliancePage() {
       setTimeout(() => setMessage(null), 3000);
     }
     setResetting(null);
+  };
+
+  // ---- DigiLocker Fetch ----
+  const isDigiLockerDoc = (title: string) => {
+    const lower = title.toLowerCase();
+    return lower.includes('pan') || lower.includes('aadhaar') || lower.includes('aadhar');
+  };
+
+  const handleDigiLockerFetch = async () => {
+    setDigiLockerLoading(true);
+    try {
+      const res = await fetch('/api/digilocker/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ doc_types: ['aadhaar', 'pan'] }),
+      });
+      const data = await res.json();
+
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to create DigiLocker session');
+      }
+
+      // Store session_id for the callback page
+      localStorage.setItem('dl_session_id', data.session_id);
+
+      setMessage({ type: 'success', text: 'Redirecting to DigiLocker…' });
+
+      // Small delay so user sees the status before redirect
+      await new Promise(r => setTimeout(r, 800));
+
+      // Redirect to DigiLocker consent page
+      window.location.href = data.authorization_url;
+    } catch (err: any) {
+      console.error('[DigiLocker] Error:', err);
+      setMessage({ type: 'error', text: `DigiLocker error: ${err.message}` });
+      setTimeout(() => setMessage(null), 5000);
+      setDigiLockerLoading(false);
+    }
   };
 
   // ---- Handlers for local/static doc lists (benefit, recurring, country) ----
@@ -236,6 +275,22 @@ export default function CompliancePage() {
                   {requesting === item.id ? <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <Send size={13} />}
                   {requesting === item.id ? 'Sending...' : '📩 Request Consultant'}
                 </button>
+                {isDigiLockerDoc(item.title) && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={handleDigiLockerFetch}
+                    disabled={digiLockerLoading}
+                    style={{
+                      fontSize: 13, background: 'linear-gradient(135deg, #1a237e, #283593)',
+                      color: '#fff', border: 'none', display: 'flex', alignItems: 'center', gap: 6,
+                    }}
+                  >
+                    {digiLockerLoading
+                      ? <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} />
+                      : <Shield size={13} />}
+                    {digiLockerLoading ? 'Connecting…' : '🔑 Fetch via DigiLocker'}
+                  </button>
+                )}
               </div>
             )}
             {isRequested && <div style={{ fontSize: 12, color: 'var(--status-pending)', fontStyle: 'italic' }}>⏳ Requested from Consultant — awaiting response</div>}

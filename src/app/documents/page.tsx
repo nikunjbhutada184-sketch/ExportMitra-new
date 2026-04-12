@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { Upload, FileText, Download, CheckCircle2, Clock, AlertTriangle, File, X, Loader2, Plus, Calendar, Bell, FilePlus } from 'lucide-react';
+import { Upload, FileText, Download, CheckCircle2, Clock, AlertTriangle, File, X, Loader2, Plus, Calendar, Bell, FilePlus, Eye } from 'lucide-react';
 import CreateDocuments from './CreateDocuments';
 
 interface RawDocItem {
@@ -46,6 +46,7 @@ export default function DocumentsPage() {
   const [showReminderForm, setShowReminderForm] = useState(false);
   const [reminderForm, setReminderForm] = useState({ documentName: '', expiryDate: '', note: '' });
   const [savingReminder, setSavingReminder] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
@@ -336,13 +337,21 @@ export default function DocumentsPage() {
                         {doc.expiryDate ? new Date(doc.expiryDate).toLocaleDateString() : '—'}
                       </td>
                       <td>
-                        {doc.fileUrl ? (
-                          <a href={doc.fileUrl} download className="btn btn-primary btn-sm">
-                            <Download size={12} /> Download
-                          </a>
-                        ) : (
-                          <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>No file</span>
-                        )}
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {doc.fileUrl ? (
+                            <>
+                              <button className="btn btn-secondary btn-sm" onClick={() => setPreviewUrl(doc.fileUrl)}
+                                title="Preview in browser">
+                                <Eye size={12} /> View
+                              </button>
+                              <a href={doc.fileUrl} download className="btn btn-primary btn-sm">
+                                <Download size={12} /> Download
+                              </a>
+                            </>
+                          ) : (
+                            <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>No file</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -463,6 +472,56 @@ export default function DocumentsPage() {
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* PDF Preview Modal */}
+      {previewUrl && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 1000,
+          display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
+          overflowY: 'auto', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
+          padding: '40px 16px',
+        }} onClick={() => setPreviewUrl(null)}>
+          <div style={{ width: '100%', maxWidth: 900, margin: '0 auto' }}
+            onClick={e => e.stopPropagation()} className="animate-in">
+            {/* Toolbar */}
+            <div style={{
+              background: 'var(--bg-secondary)', borderRadius: '12px 12px 0 0',
+              border: '1px solid var(--border-primary)', borderBottom: 'none',
+              padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              position: 'sticky', top: 0, zIndex: 10,
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <FileText size={16} style={{ color: 'var(--accent-primary)' }} />
+                <span style={{ fontWeight: 700, fontSize: 14 }}>Document Preview</span>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <a href={previewUrl} download className="btn btn-primary btn-sm" style={{ gap: 6 }}>
+                  <Download size={13} /> Download
+                </a>
+                <button onClick={() => setPreviewUrl(null)} style={{
+                  width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border-primary)',
+                  background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            {/* PDF Iframe */}
+            <div style={{
+              background: 'var(--bg-secondary)', borderRadius: '0 0 12px 12px',
+              border: '1px solid var(--border-primary)', borderTop: 'none',
+              overflow: 'hidden',
+            }}>
+              <iframe
+                src={previewUrl}
+                style={{ width: '100%', height: '80vh', border: 'none' }}
+                title="Document Preview"
+              />
+            </div>
           </div>
         </div>
       )}

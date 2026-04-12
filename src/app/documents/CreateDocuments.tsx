@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Script from 'next/script';
 import {
   FileText, Download, CheckCircle2, AlertTriangle, ChevronRight, Loader2,
   X, Eye, Package, Hash, Weight, DollarSign, Shield, Info, ArrowRight,
-  MapPin, Building2, User, Truck, Calendar, CreditCard, Ship
+  MapPin, Building2, User, Truck, Calendar, CreditCard, Ship, Save
 } from 'lucide-react';
 import {
   CreateDocFormData, getDefaultFormData,
@@ -420,13 +420,44 @@ function DocumentCard({ doc, data, onPreview }: { doc: typeof DOCUMENTS[0]; data
 // MAIN COMPONENT
 // ============================================================
 export default function CreateDocuments() {
+  const DRAFT_KEY = 'createDoc_draft';
   const [screen, setScreen] = useState<'form' | 'loading' | 'dashboard'>('form');
   const [formData, setFormData] = useState<CreateDocFormData>(getDefaultFormData());
   const [previewDoc, setPreviewDoc] = useState<typeof DOCUMENTS[0] | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const draftIndicatorRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load profile data for pre-fill
+  // --- Draft save/load helpers ---
+  const saveDraft = useCallback((data: CreateDocFormData) => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+      setDraftSaved(true);
+      if (draftIndicatorRef.current) clearTimeout(draftIndicatorRef.current);
+      draftIndicatorRef.current = setTimeout(() => setDraftSaved(false), 2000);
+    } catch (e) { /* localStorage full or unavailable — silently ignore */ }
+  }, []);
+
+  const loadDraft = useCallback((): CreateDocFormData | null => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* corrupted draft — ignore */ }
+    return null;
+  }, []);
+
+  const clearDraft = useCallback(() => {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }, []);
+
+  // Load draft FIRST, then merge profile data into empty fields only
   useEffect(() => {
+    const savedDraft = loadDraft();
+    if (savedDraft) {
+      setFormData(savedDraft);
+    }
+
     fetch('/api/profile')
       .then(r => r.json())
       .then(data => {
@@ -455,20 +486,22 @@ export default function CreateDocuments() {
         // Build address
         const address = [p.city, p.stateInIndia, 'India'].filter(Boolean).join(', ');
 
+        // Only fill fields that are EMPTY (don't overwrite user's draft edits)
         setFormData(prev => ({
           ...prev,
-          exporterName: p.businessName || '',
-          exporterAddress: address,
-          destinationCountry: destCountry,
-          portOfDischarge,
-          productName: exportProducts[0]?.name || p.goodsType || '',
-          hsCode: exportProducts[0]?.code || p.goodsProductCode || '',
-          goodsDescription: p.exportOffering || p.currentOffering || '',
-          portOfLoading: guessedPort,
+          exporterName: prev.exporterName || p.businessName || '',
+          exporterAddress: prev.exporterAddress || address,
+          destinationCountry: prev.destinationCountry || destCountry,
+          portOfDischarge: prev.portOfDischarge || portOfDischarge,
+          productName: prev.productName || exportProducts[0]?.name || p.goodsType || '',
+          hsCode: prev.hsCode || exportProducts[0]?.code || p.goodsProductCode || '',
+          goodsDescription: prev.goodsDescription || p.exportOffering || p.currentOffering || '',
+          portOfLoading: prev.portOfLoading || guessedPort,
         }));
         setProfileLoaded(true);
       })
       .catch(() => { setProfileLoaded(true); });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleChange = (field: keyof CreateDocFormData) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -478,11 +511,15 @@ export default function CreateDocuments() {
       if (field === 'destinationCountry' && typeof value === 'string') {
         updated.portOfDischarge = PORT_OF_DISCHARGE_MAP[value] || '';
       }
+      // Debounced auto-save to localStorage
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => saveDraft(updated), 500);
       return updated;
     });
   };
 
   const handleGenerate = () => {
+    clearDraft(); // Clear draft on successful generation
     setScreen('loading');
   };
 
@@ -511,6 +548,18 @@ export default function CreateDocuments() {
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 8, maxWidth: 600, margin: '8px auto 0' }}>
               Fill in your shipment details once — we'll prepare all five customs documents automatically.
             </p>
+          </div>
+
+          {/* Draft saved indicator */}
+          <div style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            marginBottom: 16, fontSize: 12, fontWeight: 500,
+            color: draftSaved ? 'var(--status-success)' : 'var(--text-tertiary)',
+            transition: 'all 0.3s ease',
+            opacity: draftSaved ? 1 : 0.6,
+          }}>
+            <Save size={13} />
+            {draftSaved ? 'Draft saved automatically' : 'Your progress is auto-saved as draft'}
           </div>
 
           <div className="glass-card no-hover" style={{ overflow: 'hidden' }}>

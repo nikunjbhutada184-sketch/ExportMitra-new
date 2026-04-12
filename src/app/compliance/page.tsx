@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2, Clock, Send, Info, Sparkles, Loader2, Download,
-  RotateCcw, Globe, Award, RefreshCw, Flag, ChevronDown, Shield
+  RotateCcw, Globe, Award, RefreshCw, Flag, ChevronDown, Shield,
+  Upload, ChevronRight, Calendar
 } from 'lucide-react';
 import ProfileGate from '@/components/layout/ProfileGate';
 import { COUNTRY_IMPORT_DOCUMENTS } from '@/data/export-documents/countryDocuments';
@@ -36,24 +37,98 @@ const BENEFIT_SCHEME_DOCS = [
   { name: 'Interest Equalization Certificate', fullForm: 'Interest subsidy scheme for pre/post shipment credit for MSME exporters' },
 ];
 
-// ========= RECURRING COMPLIANCES =========
-const RECURRING_COMPLIANCES = {
+// ========= RECURRING COMPLIANCES (enhanced with due dates + required docs) =========
+interface RecurringDoc {
+  abbr: string;
+  fullForm: string;
+  dueDate: string;
+  frequency: string;
+  requiredDocs: string[];
+}
+
+const RECURRING_COMPLIANCES: Record<string, RecurringDoc[]> = {
   'Tax & GST Compliances': [
-    { abbr: 'GSTR-1', fullForm: 'Details of Outward Supplies' },
-    { abbr: 'GSTR-3B', fullForm: 'Monthly Self-Assessed Return' },
-    { abbr: 'ISD Return (GSTR-6)', fullForm: 'Input Service Distributor Return' },
-    { abbr: 'LUT', fullForm: 'Letter of Undertaking' },
+    {
+      abbr: 'GSTR-1',
+      fullForm: 'Details of Outward Supplies',
+      dueDate: '11th of every month',
+      frequency: 'Monthly',
+      requiredDocs: ['Sales Invoices', 'Debit/Credit Notes', 'Export Invoices'],
+    },
+    {
+      abbr: 'GSTR-3B',
+      fullForm: 'Monthly Self-Assessed Return',
+      dueDate: '20th of every month',
+      frequency: 'Monthly',
+      requiredDocs: ['GSTR-1 Summary', 'Input Tax Credit Register', 'Payment Challan'],
+    },
+    {
+      abbr: 'ISD Return (GSTR-6)',
+      fullForm: 'Input Service Distributor Return',
+      dueDate: '13th of every month',
+      frequency: 'Monthly',
+      requiredDocs: ['ISD Invoices', 'Credit Distribution Details', 'Input Tax Summary'],
+    },
+    {
+      abbr: 'LUT',
+      fullForm: 'Letter of Undertaking',
+      dueDate: '31st March (annually)',
+      frequency: 'Annually',
+      requiredDocs: ['Previous LUT Copy', 'IEC Certificate', 'GST Registration Certificate'],
+    },
   ],
   'STPI & SEZ Compliances (For Service/Tech Exports)': [
-    { abbr: 'MPR', fullForm: 'Monthly Progress Report' },
-    { abbr: 'QPR', fullForm: 'Quarterly Progress Report' },
-    { abbr: 'APR', fullForm: 'Annual Performance Report' },
-    { abbr: 'SOFTEX', fullForm: 'Software Export Declaration' },
+    {
+      abbr: 'MPR',
+      fullForm: 'Monthly Progress Report',
+      dueDate: '10th of every month',
+      frequency: 'Monthly',
+      requiredDocs: ['SOFTEX Forms', 'Revenue Details', 'Manpower Report'],
+    },
+    {
+      abbr: 'QPR',
+      fullForm: 'Quarterly Progress Report',
+      dueDate: '15th after quarter-end',
+      frequency: 'Quarterly',
+      requiredDocs: ['MPR Summaries', 'Revenue Statement', 'Utilisation Certificate'],
+    },
+    {
+      abbr: 'APR',
+      fullForm: 'Annual Performance Report',
+      dueDate: '30th June (annually)',
+      frequency: 'Annually',
+      requiredDocs: ['Audited Financials', 'QPR Summaries', 'Compliance Certificate', 'Export Turnover Statement'],
+    },
+    {
+      abbr: 'SOFTEX',
+      fullForm: 'Software Export Declaration',
+      dueDate: 'Within 30 days of invoice',
+      frequency: 'Per Invoice',
+      requiredDocs: ['Export Invoices', 'Agreement/SOW', 'FIRC/Bank Advice'],
+    },
   ],
   'Foreign Trade & RBI Compliances': [
-    { abbr: 'NTSP Returns', fullForm: 'Non-STPI Unit Returns' },
-    { abbr: 'e-BRC', fullForm: 'Electronic Bank Realization Certificate' },
-    { abbr: 'RCMC', fullForm: 'Registration Cum Membership Certificate' },
+    {
+      abbr: 'NTSP Returns',
+      fullForm: 'Non-STPI Unit Returns',
+      dueDate: 'Quarterly',
+      frequency: 'Quarterly',
+      requiredDocs: ['Export Invoices', 'FIRC/FIRA', 'Turnover Details'],
+    },
+    {
+      abbr: 'e-BRC',
+      fullForm: 'Electronic Bank Realization Certificate',
+      dueDate: 'Within 15 months of export',
+      frequency: 'Per Shipment',
+      requiredDocs: ['Shipping Bill', 'FIRC/FIRA', 'IEC Copy', 'Export Invoice'],
+    },
+    {
+      abbr: 'RCMC',
+      fullForm: 'Registration Cum Membership Certificate',
+      dueDate: 'Renewal every 5 years',
+      frequency: 'Every 5 Years',
+      requiredDocs: ['IEC Copy', 'PAN Card', 'GST Certificate', 'CA-certified Export Turnover'],
+    },
   ],
 };
 
@@ -90,6 +165,9 @@ export default function CompliancePage() {
   const [localStatuses, setLocalStatuses] = useState<Record<string, string>>({});
   const [localRequesting, setLocalRequesting] = useState<string | null>(null);
   const [localMarkingHave, setLocalMarkingHave] = useState<string | null>(null);
+  // Recurring compliances: expanded rows + uploaded supporting docs
+  const [expandedRecurring, setExpandedRecurring] = useState<Record<string, boolean>>({});
+  const [recurringUploads, setRecurringUploads] = useState<Record<string, Record<string, string>>>({});
 
   useEffect(() => {
     Promise.all([
@@ -622,11 +700,153 @@ export default function CompliancePage() {
               }}>
                 {groupName}
               </div>
-              {docs.map((doc) =>
-                renderStaticDocItem(
-                  `${doc.abbr}: (${doc.fullForm})`,
-                )
-              )}
+              {docs.map((doc) => {
+                const docKey = `${doc.abbr}_recurring`;
+                const isExpanded = expandedRecurring[docKey] || false;
+                const uploads = recurringUploads[docKey] || {};
+
+                return (
+                  <div key={docKey} style={{ borderBottom: '1px solid var(--border-primary)' }}>
+                    {/* Main Row */}
+                    <div style={{ padding: '14px 20px', display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+                      <div style={{
+                        width: 36, height: 36, borderRadius: '50%', flexShrink: 0, marginTop: 2,
+                        background: 'rgba(167,139,250,0.15)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        color: '#a78bfa',
+                      }}>
+                        <RefreshCw size={16} />
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 4,
+                            fontSize: 11, fontWeight: 600, color: '#a78bfa',
+                            background: 'rgba(167,139,250,0.1)', padding: '2px 8px', borderRadius: 999,
+                          }}>
+                            <Calendar size={10} /> {doc.dueDate}
+                          </span>
+                          <h4 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>
+                            {doc.abbr}: <span style={{ fontWeight: 400, color: 'var(--text-secondary)' }}>({doc.fullForm})</span>
+                          </h4>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                          <span style={{
+                            fontSize: 11, padding: '2px 8px', borderRadius: 999,
+                            background: 'rgba(0,180,216,0.1)', color: 'var(--accent-primary)',
+                            fontWeight: 600,
+                          }}>
+                            {doc.frequency}
+                          </span>
+                          <span style={{
+                            fontSize: 11, padding: '2px 8px', borderRadius: 999,
+                            background: 'rgba(245,158,11,0.1)', color: '#d97706',
+                            fontWeight: 600,
+                          }}>
+                            {doc.requiredDocs.length} supporting docs
+                          </span>
+                        </div>
+                      </div>
+                      {/* Expand/collapse button */}
+                      <button
+                        onClick={() => setExpandedRecurring(prev => ({ ...prev, [docKey]: !isExpanded }))}
+                        style={{
+                          background: 'none', border: '1px solid var(--border-primary)',
+                          borderRadius: 8, padding: '6px 10px', cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', gap: 4,
+                          fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)',
+                          flexShrink: 0, marginTop: 4,
+                        }}
+                      >
+                        <ChevronRight size={12} style={{
+                          transform: isExpanded ? 'rotate(90deg)' : 'none',
+                          transition: 'transform 0.2s',
+                        }} />
+                        {isExpanded ? 'Hide Docs' : 'Upload Docs'}
+                      </button>
+                    </div>
+
+                    {/* Expanded: Supporting documents dropdown */}
+                    {isExpanded && (
+                      <div className="animate-in" style={{
+                        padding: '0 20px 16px 70px',
+                      }}>
+                        <div style={{
+                          background: 'rgba(167,139,250,0.04)',
+                          border: '1px solid rgba(167,139,250,0.15)',
+                          borderRadius: 'var(--radius-md)',
+                          overflow: 'hidden',
+                        }}>
+                          <div style={{
+                            padding: '8px 14px',
+                            borderBottom: '1px solid rgba(167,139,250,0.1)',
+                            fontSize: 11, fontWeight: 700, color: '#a78bfa',
+                            textTransform: 'uppercase', letterSpacing: '0.5px',
+                          }}>
+                            Required Supporting Documents
+                          </div>
+                          {doc.requiredDocs.map((reqDoc, idx) => {
+                            const uploadKey = `${docKey}__${reqDoc}`;
+                            const uploaded = uploads[reqDoc];
+                            return (
+                              <div key={idx} style={{
+                                display: 'flex', alignItems: 'center', gap: 10,
+                                padding: '10px 14px',
+                                borderBottom: idx < doc.requiredDocs.length - 1 ? '1px solid rgba(167,139,250,0.08)' : 'none',
+                              }}>
+                                <div style={{
+                                  width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
+                                  background: uploaded ? 'rgba(6,214,160,0.15)' : 'rgba(245,158,11,0.12)',
+                                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                  {uploaded
+                                    ? <CheckCircle2 size={12} style={{ color: 'var(--status-success)' }} />
+                                    : <Clock size={12} style={{ color: '#f59e0b' }} />
+                                  }
+                                </div>
+                                <div style={{ flex: 1, fontSize: 13, fontWeight: 500 }}>
+                                  {reqDoc}
+                                  {uploaded && (
+                                    <div style={{ fontSize: 11, color: 'var(--status-success)', marginTop: 2 }}>
+                                      ✓ {uploaded}
+                                    </div>
+                                  )}
+                                </div>
+                                <label style={{
+                                  display: 'inline-flex', alignItems: 'center', gap: 4,
+                                  padding: '4px 10px', borderRadius: 6, cursor: 'pointer',
+                                  fontSize: 11, fontWeight: 600,
+                                  background: uploaded ? 'rgba(6,214,160,0.1)' : 'var(--accent-primary)',
+                                  color: uploaded ? 'var(--status-success)' : '#fff',
+                                  border: uploaded ? '1px solid rgba(6,214,160,0.3)' : 'none',
+                                }}>
+                                  <Upload size={11} />
+                                  {uploaded ? 'Re-upload' : 'Upload'}
+                                  <input type="file" style={{ display: 'none' }}
+                                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) {
+                                        setRecurringUploads(prev => ({
+                                          ...prev,
+                                          [docKey]: { ...(prev[docKey] || {}), [reqDoc]: f.name },
+                                        }));
+                                        setMessage({ type: 'success', text: `Uploaded ${f.name} for ${doc.abbr} → ${reqDoc}` });
+                                        setTimeout(() => setMessage(null), 3000);
+                                      }
+                                      e.target.value = '';
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </React.Fragment>
           ))}
         </div>

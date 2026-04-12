@@ -49,9 +49,17 @@ const MOCK_CHAS = [
 
 export default function LogisticsPage() {
   const [profileData, setProfileData] = useState<any>(null);
+  const WEIGHT_UNITS = [
+    { value: 'kg', label: 'Kilograms (kg)' },
+    { value: 'tons', label: 'Metric Tons (t)' },
+    { value: 'MT', label: 'MT (Metric Tonnes)' },
+    { value: 'lbs', label: 'Pounds (lbs)' },
+  ];
+
   const [formData, setFormData] = useState({
     dest_country: '',
     weight: 100,
+    weight_unit: 'kg',
     priority: 'Balanced',
     product_type: '',
     origin_city: '',
@@ -254,11 +262,21 @@ export default function LogisticsPage() {
               </div>
               <div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 14, fontWeight: 600 }}>
-                  <Weight size={14} style={{ color: 'var(--accent-primary)' }} /> Cargo Weight (kg) *
+                  <Weight size={14} style={{ color: 'var(--accent-primary)' }} /> Cargo Weight *
                 </label>
-                <input required type="number" min="1" className="form-input"
-                  value={formData.weight}
-                  onChange={(e) => setFormData({ ...formData, weight: Number(e.target.value) })} />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input required type="number" min="1" className="form-input"
+                    style={{ flex: 1 }}
+                    value={formData.weight}
+                    onChange={(e) => setFormData({ ...formData, weight: Number(e.target.value) })} />
+                  <select className="form-input" style={{ width: 140, flexShrink: 0 }}
+                    value={formData.weight_unit}
+                    onChange={(e) => setFormData({ ...formData, weight_unit: e.target.value })}>
+                    {WEIGHT_UNITS.map(u => (
+                      <option key={u.value} value={u.value}>{u.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -328,7 +346,7 @@ export default function LogisticsPage() {
               <div>
                 <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Shipping Options Comparison</h3>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-                  {formData.origin_city} → {formData.dest_country} • {formData.weight}kg {formData.product_type}
+                  {formData.origin_city} → {formData.dest_country} • {formData.weight} {formData.weight_unit} {formData.product_type}
                   {formData.ship_date_from && formData.ship_date_to && (
                     <> • {new Date(formData.ship_date_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} – {new Date(formData.ship_date_to).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</>
                   )}

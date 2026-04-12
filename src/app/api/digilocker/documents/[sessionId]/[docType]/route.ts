@@ -4,6 +4,105 @@ import { getSession } from '@/lib/auth';
 import prisma from '@/lib/prisma';
 
 /**
+ * Detect if content is XML format
+ */
+function isXmlContent(data: any): boolean {
+  if (typeof data === 'string') {
+    const trimmed = data.trim();
+    return trimmed.startsWith('<?xml') || trimmed.startsWith('<') && trimmed.endsWith('>');
+  }
+  if (data?.xml || data?.data?.xml) return true;
+  if (data?.content_type?.includes('xml')) return true;
+  if (data?.mime_type?.includes('xml')) return true;
+  return false;
+}
+
+/**
+ * Detect if a URL points to a PDF
+ */
+function isPdfUrl(url: string | null): boolean {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  return lower.endsWith('.pdf') || lower.includes('content-type=application/pdf') || lower.includes('format=pdf');
+}
+
+/**
+ * Extract fields from Aadhaar XML (Indian government signed XML format)
+ */
+function parseAadhaarXml(xmlStr: string): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const attrMatch = (attr: string) => {
+    const regex = new RegExp(`${attr}="([^"]*)"|${attr}='([^']*)'`, 'i');
+    const m = xmlStr.match(regex);
+    return m ? (m[1] || m[2] || '') : '';
+  };
+  fields.name = attrMatch('name') || attrMatch('naam');
+  fields.uid = attrMatch('uid') || attrMatch('aadhaar');
+  fields.dob = attrMatch('dob') || attrMatch('yob');
+  fields.gender = attrMatch('gender');
+  fields.address = [
+    attrMatch('house'), attrMatch('street'), attrMatch('lm'),
+    attrMatch('loc'), attrMatch('vtc'), attrMatch('dist'),
+    attrMatch('state'), attrMatch('pc'),
+  ].filter(Boolean).join(', ');
+  fields.photo = attrMatch('photo') || attrMatch('pht');
+  return fields;
+}
+
+/**
+ * Extract fields from PAN XML
+ */
+function parsePanXml(xmlStr: string): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const tagMatch = (tag: string) => {
+    const regex = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i');
+    const m = xmlStr.match(regex);
+    return m ? m[1].trim() : '';
+  };
+  const attrMatch = (attr: string) => {
+    const regex = new RegExp(`${attr}="([^"]*)"|${attr}='([^']*)'`, 'i');
+    const m = xmlStr.match(regex);
+    return m ? (m[1] || m[2] || '') : '';
+  };
+  fields.name = tagMatch('name') || attrMatch('name') || tagMatch('Name');
+  fields.number = tagMatch('number') || attrMatch('number') || tagMatch('pan') || attrMatch('pan');
+  fields.dob = tagMatch('dob') || attrMatch('dob') || tagMatch('dateOfBirth');
+  fields.fatherName = tagMatch('fatherName') || attrMatch('fatherName') || tagMatch('fname');
+  return fields;
+}
+
+/**
+ * Detect format of the file URL and raw data to determine if conversion is needed
+ */
+function detectDocFormat(rawData: any, fileUrl: string | null): 'pdf' | 'xml' | 'unknown' {
+  if (isPdfUrl(fileUrl)) return 'pdf';
+  
+  // Check raw data for XML content
+  const xmlStr = rawData?.xml || rawData?.data?.xml || 
+    (typeof rawData === 'string' ? rawData : null) ||
+    (typeof rawData?.data === 'string' ? rawData.data : null);
+  if (xmlStr && isXmlContent(xmlStr)) return 'xml';
+  
+  // Check base64 data
+  const base64 = rawData?.base64 || rawData?.data?.base64 || rawData?.content;
+  if (base64 && typeof base64 === 'string') {
+    try {
+      const decoded = Buffer.from(base64, 'base64').toString('utf-8').substring(0, 100);
+      if (decoded.includes('<?xml') || decoded.includes('<Aadhaar') || decoded.includes('<PAN')) return 'xml';
+      if (decoded.startsWith('%PDF')) return 'pdf';
+    } catch {}
+  }
+  
+  // If file URL exists but isn't clearly PDF, check extension
+  if (fileUrl) {
+    if (fileUrl.toLowerCase().endsWith('.xml')) return 'xml';
+    return 'pdf'; // Assume PDF for other URLs
+  }
+  
+  return 'unknown';
+}
+
+/**
  * Extracts human-readable fields from a DigiLocker document response.
  * Sandbox can return XML strings, base64, nested JSON, file URLs, etc.
  * This normaliser handles all known response shapes.
@@ -16,6 +115,7 @@ function extractDocumentInfo(docType: string, rawData: any): {
   gender: string;
   fileUrl: string | null;
   rawText: string;
+  format: 'pdf' | 'xml' | 'unknown';
 } {
   const result = {
     name: '',
@@ -25,6 +125,7 @@ function extractDocumentInfo(docType: string, rawData: any): {
     gender: '',
     fileUrl: null as string | null,
     rawText: JSON.stringify(rawData, null, 2),
+    format: 'unknown' as 'pdf' | 'xml' | 'unknown',
   };
 
   // Try to find file URLs (Sandbox sometimes returns downloadable URLs)
@@ -38,6 +139,41 @@ function extractDocumentInfo(docType: string, rawData: any): {
     result.dob = meta.dob || meta.date_of_birth || meta.DOB || '';
     result.gender = meta.gender || meta.Gender || '';
     result.address = meta.address || meta.Address || '';
+  }
+
+  // Detect format
+  result.format = detectDocFormat(rawData, result.fileUrl);
+
+  // If XML, try to extract fields from XML content
+  if (result.format === 'xml') {
+    const xmlStr = rawData?.xml || rawData?.data?.xml ||
+      (typeof rawData === 'string' ? rawData : null) ||
+      (typeof rawData?.data === 'string' ? rawData.data : null);
+    
+    // Try base64 decoded XML
+    let xmlContent = xmlStr;
+    if (!xmlContent) {
+      const base64 = rawData?.base64 || rawData?.data?.base64 || rawData?.content;
+      if (base64) {
+        try { xmlContent = Buffer.from(base64, 'base64').toString('utf-8'); } catch {}
+      }
+    }
+
+    if (xmlContent && typeof xmlContent === 'string') {
+      if (docType === 'aadhaar') {
+        const parsed = parseAadhaarXml(xmlContent);
+        result.name = result.name || parsed.name;
+        result.number = result.number || parsed.uid;
+        result.dob = result.dob || parsed.dob;
+        result.gender = result.gender || parsed.gender;
+        result.address = result.address || parsed.address;
+      } else if (docType === 'pan') {
+        const parsed = parsePanXml(xmlContent);
+        result.name = result.name || parsed.name;
+        result.number = result.number || parsed.number;
+        result.dob = result.dob || parsed.dob;
+      }
+    }
   }
 
   // Fallback: dig through top‑level fields
@@ -220,6 +356,7 @@ export async function GET(
     return NextResponse.json({
       success: true,
       doc_type: docType,
+      format: info.format, // 'pdf' | 'xml' | 'unknown'
       info: {
         name: info.name,
         number: info.number,

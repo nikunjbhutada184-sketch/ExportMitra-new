@@ -13,6 +13,7 @@ export async function POST(req: Request) {
       dest_country,
       product_type,
       weight,
+      weight_unit,
       priority
     } = await req.json();
 
@@ -20,13 +21,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    // Convert weight to kg for consistent AI analysis
+    const unit = (weight_unit || 'kg').toLowerCase();
+    const conversionFactors: Record<string, number> = {
+      'kg': 1,
+      'tons': 1000,
+      'mt': 1000,
+      'lbs': 0.4536,
+    };
+    const factor = conversionFactors[unit] || 1;
+    const weightInKg = Math.round(weight * factor);
+
+    const weightDisplay = weight_unit && weight_unit !== 'kg'
+      ? `${weight} ${weight_unit} (${weightInKg}kg)`
+      : `${weightInKg}kg`;
+
     const prompt = `Indian export shipping expert. Generate 3 ranked shipping options.
 
 Input:
 - Origin: ${origin_city}
 - Destination: ${dest_country} 
 - Product: ${product_type}
-- Weight: ${weight}kg
+- Weight: ${weightDisplay}
 - Priority: ${priority}
 
 Generate 3 realistic 2026 options using:

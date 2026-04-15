@@ -1,56 +1,47 @@
 # ExportMitra 🚀
 
-ExportMitra is a modern, comprehensive web platform designed to streamline and demystify the international trade process for MSME (Micro, Small & Medium Enterprises) exporters in India. It serves as an intelligent bridge linking business owners, compliance professionals (Chartered Accountants), and system administrators under one seamless ecosystem.
+ExportMitra is a premium, AI-powered web platform designed to streamline and demystify the international trade process for MSME (Micro, Small & Medium Enterprises) exporters in India. It serves as an intelligent bridge linking business owners, compliance professionals (Chartered Accountants), and system administrators under one seamless ecosystem.
 
 ## 🌟 Key Features
 
 ### 1. Multi-Role Ecosystem
-- **Business Exporters:** Build detailed business profiles specifying exact export intents (Goods/Services, HS/SAC codes). 
-- **Chartered Accountants (CA) Portal:** Dedicated workflows for compliance professionals to track, verify, and upload final documentation for their assigned export clients.
-- **Admin Dashboard:** Total system oversight, user management, CA-to-client assignment logic, and manual regulatory update broadcasting.
+- **Business Exporters:** Build detailed business profiles, manage export documents, and track compliance.
+- **Consultant (CA) Portal:** Dedicated workflows for compliance professionals to verify and manage client documents.
+- **Admin Dashboard:** System oversight, rule management, and critical update broadcasting.
 
-### 2. Intelligent BI Tools
-- Leverages the powerful **Groq API** (`llama-3.3-70b-versatile` model) to act as a dynamic Business Intelligence engine.
-- Instantly evaluates an exporter's product profile to aggressively score and suggest the top 5 targeted global destination countries based on real-time market demand, pricing, and specific product traits.
+### 2. Intelligent AI Engine
+- **BI Tools:** Powered by **Groq** and **Gemini AI** to provide dynamic market insights, country recommendations, and profit margin analysis.
+- **Contextual Updates:** Role-aware regulatory feed that filters updates based on your specific product category (HS/SAC codes).
 
-### 3. Contextual Regulatory Updates
-- A dynamic news feed delivering critical trade compliance updates, policy changes, and market alerts.
-- **Role & Roster-aware:** Instead of static generic feeds, the integrated AI autonomously scans a business user's saved intended products and tailors regulatory notifications specifically impacting their exact exports. 
-- Clean, noise-free layout filtering down strictly to what matters for the active session.
+### 3. Dynamic Compliance & Documents
+- **Automated Checklists:** Generates country-and-product-specific compliance requirements instantly.
+- **DigiLocker KYC Integration:** One-click fetching of Aadhaar and PAN documents for seamless verification.
+- **Persistent Drafts:** Manual forms now support local-saving to prevent data loss during navigation.
 
-### 4. Dynamic Compliance Engine
-- Auto-generates exact, country-and-product-specific compliance document checklists. Service exporters (SAC) process different legal requirements immediately from goods (HS) exporters.
+### 4. Advanced Logistics
+- **CHA Matching:** intelligent matching with Custom House Agents based on destination and shipping mode.
+- **Unit Conversions:** Built-in logistics tools for weight and currency unit conversions.
 
 ---
 
 ## 🛠 Tech Stack
 
-- **Framework:** [Next.js](https://nextjs.org/) (App Router & Server Components built with Turbopack)
-- **Language:** TypeScript
-- **Database ORM:** [Prisma](https://www.prisma.io/)
-- **Database:** SQLite (Default for rapid setup, easily swappable architecture)
-- **AI Integration:** [Groq AI](https://groq.com/) for lightning-fast algorithmic reasoning
-- **Design:** Custom Vanilla CSS tailored for dynamic dark modes, sleek layouts, and glassmorphic micro-animations.
+- **Framework:** [Next.js 15+](https://nextjs.org/) (App Router & Server Components)
+- **Language:** [TypeScript](https://www.typescriptlang.org/)
+- **Database:** [MongoDB](https://www.mongodb.com/) (Atlas/Local)
+- **ORM:** [Prisma](https://www.prisma.io/)
+- **AI Integration:** Groq (Llama 3.3) & Google Gemini
+- **Aesthetics:** Custom Vanilla CSS with glassmorphism, dynamic animations, and premium dark/light modes.
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-Make sure you have Node.js (v18+) and npm installed on your machine.
+- Node.js (v18+)
+- MongoDB (Running locally or a cloud URI)
 
 ### Installation
-
-#### ⚡ One-Click Setup (Windows)
-If you are on Windows, simply double-click the `setup.bat` file in the root directory. It will:
-1. Install all necessary dependencies (`npm install`).
-2. Create a default `.env` file (if missing).
-3. Initialize your local database (`npx prisma db push`).
-4. Start the development server.
-
----
-
-#### 🛠 Manual Installation
 
 1. **Clone the repository:**
    ```bash
@@ -64,49 +55,47 @@ If you are on Windows, simply double-click the `setup.bat` file in the root dire
    ```
 
 3. **Configure Environment Variables (`.env`):**
-   Create a `.env` file in the root directory. The following API keys and tokens are **strictly necessary** to utilize all features:
+   Create a `.env` file in the root directory:
    ```env
-   # Local SQLite Database Connection
-   DATABASE_URL="file:./dev.db"
+   # Database
+   DATABASE_URL="mongodb+srv://your_username:password@cluster.mongodb.net/exportmitra"
 
-   # Security Token for secure Authentication Sessions
-   JWT_SECRET="your_random_secure_64_character_string_here"
+   # Security
+   JWT_SECRET="your_secure_random_string"
 
-   # External APIs used by the platform
-   GROQ_API_KEY="your_groq_api_key_here"
-   EXCHANGERATE_API_KEY="your_exchangerate_api_key_here"
+   # AI API Keys
+   GROQ_API_KEY="your_groq_api_key"
+   GEMINI_API_KEY="your_gemini_api_key"
+
+   # Third-party Integrations
+   EXCHANGERATE_API_KEY="your_exchangerate_api_key"
+   SANDBOX_API_KEY="your_sandbox_api_key" # For DigiLocker integration
    ```
-   **APIs Explained:**
-   - **Groq API** (`GROQ_API_KEY`): Powers the core AI engine (using `llama-3.3-70b-versatile`). It drives dynamic Country Recommendations, Global Demand calculations, Profit Margin analysis, and context-aware compliance instructions.
-   - **ExchangeRate API** (`EXCHANGERATE_API_KEY`): Used for live, multi-currency conversion calculations in the "Currency Checker" tools.
 
-4. **Initialize the Database Schema:**
-   *(Since the local `.db` file is not tracked in Git, you must push the schema locally)*
+4. **Initialize Prisma Client:**
    ```bash
-   npx prisma db push
+   npx prisma generate
    ```
 
-5. **Seed the Database with Demo Accounts (CRITICAL):**
-   *(If you skip this step, you will face "Invalid Credentials" errors because your database has no users in it!)*
+5. **Seed Demo Accounts:**
    ```bash
    npm run seed
    ```
 
-6. **Start the Development Server:**
+6. **Start Development Server:**
    ```bash
    npm run dev
    ```
 
-7. **Navigate to the App:**
-   Open your browser to `http://localhost:3000`. You can log in using any of the freshly seeded accounts:
-   - **Business Account:** `user@exportmitra.com` | Password: `password123`
-   - **CA Account:** `ca@exportmitra.com` | Password: `password123`
-   - **Admin Account:** `admin@exportmitra.com` | Password: `password123`
+---
+
+## 🔑 Demo Access
+Open `http://localhost:3000` and use these pre-seeded accounts:
+- **Business:** `user@exportmitra.com` | `password123`
+- **Consultant:** `consultant@exportmitra.com` | `password123`
+- **Admin:** `admin@exportmitra.com` | `password123`
 
 ---
 
-## 🤝 Contribution
-
-This repository focuses on breaking down the notoriously complex barriers of global trade compliance using modern AI and intelligent workflow design. 
-
-Contributions, PRs, and feature inquiries are welcome to help democratize exporting!
+## 🤝 Roadmap & Contribution
+We are continuously adding features like real-time shipping tracking, automated tax Filing, and deeper AI-driven market forecasting. Contributions are welcome!

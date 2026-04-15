@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { User, Bell as BellIcon, Shield, LogOut, Save, AlertTriangle } from 'lucide-react';
+import { User, Bell as BellIcon, Shield, LogOut, Save, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 export default function SettingsPage() {
@@ -15,6 +15,10 @@ export default function SettingsPage() {
   const [passwords, setPasswords] = useState({ current: '', new: '', confirm: '' });
   const [passError, setPassError] = useState('');
   const [passStatus, setPassStatus] = useState('');
+
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -67,6 +71,26 @@ export default function SettingsPage() {
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/login');
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!window.confirm('Are you absolutely sure you want to delete your account? This action cannot be undone.')) {
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/delete-account', { method: 'DELETE' });
+      const data = await res.json();
+      if (res.ok) {
+        router.push('/');
+      } else {
+        alert(data.error || 'Failed to delete account. Please try again.');
+        setLoading(false);
+      }
+    } catch {
+      alert('Network error. Please try again.');
+      setLoading(false);
+    }
   };
 
   const baseNotifs = [
@@ -217,20 +241,35 @@ export default function SettingsPage() {
               {passError && <div style={{ color: 'var(--status-error)', fontSize: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 6 }}><AlertTriangle size={14}/> {passError}</div>}
               {passStatus && <div style={{ color: 'var(--status-success)', fontSize: 14, marginBottom: 16 }}>{passStatus}</div>}
 
-              <div className="form-group">
+              <div className="form-group" style={{ position: 'relative' }}>
                 <label className="form-label">Current password <span style={{ color: 'var(--status-error)' }}>*</span></label>
-                <input className="form-input" type="password" placeholder="Enter current password" 
-                  value={passwords.current} onChange={e => setPasswords(p => ({...p, current: e.target.value}))} />
+                <input className="form-input" type={showCurrentPassword ? "text" : "password"} placeholder="Enter current password" 
+                  value={passwords.current} onChange={e => setPasswords(p => ({...p, current: e.target.value}))} 
+                  style={{ paddingRight: 40 }} />
+                <button type="button" onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  style={{ position: 'absolute', right: 12, top: 34, background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer' }}>
+                  {showCurrentPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
-              <div className="form-group">
+              <div className="form-group" style={{ position: 'relative' }}>
                 <label className="form-label">New password <span style={{ color: 'var(--status-error)' }}>*</span></label>
-                <input className="form-input" type="password" placeholder="Min. 6 characters" 
-                  value={passwords.new} onChange={e => setPasswords(p => ({...p, new: e.target.value}))} />
+                <input className="form-input" type={showNewPassword ? "text" : "password"} placeholder="Min. 6 characters" 
+                  value={passwords.new} onChange={e => setPasswords(p => ({...p, new: e.target.value}))} 
+                  style={{ paddingRight: 40 }} />
+                <button type="button" onClick={() => setShowNewPassword(!showNewPassword)}
+                  style={{ position: 'absolute', right: 12, top: 34, background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer' }}>
+                  {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
-              <div className="form-group">
+              <div className="form-group" style={{ position: 'relative' }}>
                 <label className="form-label">Confirm new password <span style={{ color: 'var(--status-error)' }}>*</span></label>
-                <input className="form-input" type="password" placeholder="Confirm new password" 
-                  value={passwords.confirm} onChange={e => setPasswords(p => ({...p, confirm: e.target.value}))} />
+                <input className="form-input" type={showConfirmPassword ? "text" : "password"} placeholder="Confirm new password" 
+                  value={passwords.confirm} onChange={e => setPasswords(p => ({...p, confirm: e.target.value}))} 
+                  style={{ paddingRight: 40 }} />
+                <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  style={{ position: 'absolute', right: 12, top: 34, background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer' }}>
+                  {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
                 <button className="btn btn-primary" onClick={handlePasswordUpdate} disabled={loading}>
@@ -243,7 +282,9 @@ export default function SettingsPage() {
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
                   Once you delete your account, there is no going back. Please be certain.
                 </p>
-                <button className="btn btn-danger">Delete Account</button>
+                <button className="btn btn-danger" onClick={handleDeleteAccount} disabled={loading}>
+                  {loading ? 'Processing...' : 'Delete Account'}
+                </button>
               </div>
             </div>
           )}

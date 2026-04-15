@@ -174,7 +174,7 @@ export async function PUT(request: Request) {
     .map(i => i.linkedDocType || i.title)
     .filter((t): t is string => t !== null);
 
-  const newChecklist = generateDynamicChecklist(
+  const newChecklist = await generateDynamicChecklist(
     hsCode, 
     productName, 
     targetCountry, 

@@ -22,8 +22,12 @@ export async function middleware(request: NextRequest) {
   }
 
   try {
+    const JWT_SECRET_STRING = process.env.JWT_SECRET;
+    if (!JWT_SECRET_STRING && process.env.NODE_ENV === 'production') {
+      throw new Error('JWT_SECRET environment variable is not set in production!');
+    }
     const SECRET = new TextEncoder().encode(
-      process.env.JWT_SECRET || 'fallback-secret-for-development-only-do-not-use-in-prod-xyz123'
+      JWT_SECRET_STRING || 'fallback-secret-for-development-only-do-not-use-in-prod-xyz123'
     );
     // Vefify token cryptographically over the Edge
     await jwtVerify(sessionToken, SECRET);

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
+import { getSession, verifyPassword, hashPassword } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-import bcrypt from 'bcryptjs';
+import { validatePassword } from '@/lib/validation';
 
 export async function POST(req: Request) {
   try {
@@ -13,8 +13,14 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { currentPassword, newPassword } = body;
 
-    if (!currentPassword || !newPassword || newPassword.length < 6) {
-      return NextResponse.json({ error: 'Invalid password format' }, { status: 400 });
+    if (!currentPassword || !newPassword) {
+      return NextResponse.json({ error: 'Both current and new passwords are required' }, { status: 400 });
+    }
+
+    // Password complexity validation
+    const passwordCheck = validatePassword(newPassword);
+    if (!passwordCheck.isValid) {
+      return NextResponse.json({ error: passwordCheck.error }, { status: 400 });
     }
 
     const user = await prisma.user.findUnique({
@@ -28,13 +34,19 @@ export async function POST(req: Request) {
 
     // Verify current password
     if (user.password) {
-      const isValid = await bcrypt.compare(currentPassword, user.password);
+      const isValid = await verifyPassword(currentPassword, user.password);
       if (!isValid) {
         return NextResponse.json({ error: 'Incorrect current password' }, { status: 400 });
       }
+
+      // Prevent changing to the same password
+      const isReusing = await verifyPassword(newPassword, user.password);
+      if (isReusing) {
+        return NextResponse.json({ error: 'New password cannot be the same as your current password' }, { status: 400 });
+      }
     }
 
-    const newHash = await bcrypt.hash(newPassword, 10);
+    const newHash = await hashPassword(newPassword);
     await prisma.user.update({
       where: { id: user.id },
       data: { password: newHash },

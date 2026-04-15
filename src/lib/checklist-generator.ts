@@ -1,27 +1,17 @@
-// Smart Compliance Document Generation Engine
-// Generates checklist based on: Business Type + Product Category + HS Code + Target Country
-
-import { BUSINESS_TYPE_DOCUMENTS, DocumentTemplate } from '@/data/export-documents/commonDocuments';
-import { CATEGORY_DOCUMENTS } from '@/data/export-documents/categoryDocuments';
-import { PRODUCT_SPECIFIC_DOCUMENTS } from '@/data/export-documents/productSpecificDocuments';
-import { HS_CATEGORY_MAP } from '@/data/export-documents/hsCategoryMap';
-import { getCountryImportDocuments } from '@/data/export-documents/countryDocuments';
-import { CONDITIONAL_RULES } from '@/data/export-documents/conditionalRules';
-
-// ======= Types =======
+import { prisma } from '@/lib/prisma';
 
 export interface ChecklistTemplate {
   title: string;
   description: string;
-  category: string;            // 'registration' | 'compliance'
+  category: string;
   checklistType: 'common' | 'product-specific';
-  priority: string;            // kept for backward compat but not displayed
+  priority: string;
   linkedDocType: string;
 }
 
 export interface OnboardingData {
-  businessType: string;        // manufacturer | trader | service
-  productCategory: string;     // used for backward compat only
+  businessType: string;
+  productCategory: string;
   industry: string;
   targetCountry: string;
   availableDocs: string[];
@@ -29,15 +19,13 @@ export interface OnboardingData {
 }
 
 export interface SmartChecklistInput {
-  businessType: string;         // manufacturer | trader | service
-  businessCategory: string;     // 'Food / Agriculture', 'Textiles / Garments', etc.
-  hsCode: string;               // e.g. '0901' or '30'
+  businessType: string;
+  businessCategory: string;
+  hsCode: string;
   productName: string;
   targetCountry: string;
   availableDocs?: string[];
 }
-
-// ======= Constants =======
 
 export const BUSINESS_TYPES = [
   { value: 'manufacturer', label: 'Manufacturer' },
@@ -73,105 +61,95 @@ export const AVAILABLE_DOC_OPTIONS = [
   { value: 'BRC', label: 'Bank Realization Certificate' },
 ];
 
-// ======= HS Code Resolution =======
-
-function resolveHSCode(hsCode: string) {
+async function resolveHSCode(hsCode: string) {
   const prefix2 = hsCode.trim().slice(0, 2);
-  const matched = HS_CATEGORY_MAP.find((item) => item.prefix === prefix2);
+  const matched = await prisma.hSCategoryMap.findUnique({
+    where: { hsCode: prefix2 }
+  });
   return {
-    productCategory: matched?.productCategory ?? null,
-    businessCategory: matched?.businessCategory ?? null,
-    sub: matched?.sub ?? null,
+    productCategory: matched?.specific ?? null,
+    businessCategory: matched?.category ?? null,
+    sub: matched?.specific ?? null,
   };
 }
 
-// ======= Smart Generation Engine =======
-
-/**
- * Generate a smart, dataset-driven compliance checklist.
- * 
- * Section 1: Common Documents — based on business type
- * Section 2: Product/Category Specific — merged from HS product docs + category docs + country docs
- * 
- * All documents are deduplicated by name.
- */
-export function generateSmartChecklist(input: SmartChecklistInput): Array<ChecklistTemplate & { docStatus: string }> {
+export async function generateSmartChecklist(input: SmartChecklistInput): Promise<Array<ChecklistTemplate & { docStatus: string }>> {
   const items: Array<ChecklistTemplate & { docStatus: string }> = [];
   const seenNames = new Set<string>();
   const availableDocs = input.availableDocs || [];
 
-  // --- Section 1: Common Documents from Business Type ---
   const businessKey = mapBusinessTypeKey(input.businessType);
-  const commonDocs = BUSINESS_TYPE_DOCUMENTS[businessKey] || BUSINESS_TYPE_DOCUMENTS['manufacturer'];
 
-  for (const doc of commonDocs) {
-    if (seenNames.has(doc.name.toLowerCase())) continue;
-    seenNames.add(doc.name.toLowerCase());
+  const [commonRules, hsResolved] = await Promise.all([
+    prisma.documentRequirementRule.findFirst({
+        where: { ruleType: 'BUSINESS_TYPE', businessType: businessKey }
+    }),
+    resolveHSCode(input.hsCode)
+  ]);
 
-    const isAvailable = availableDocs.some(
-      (d) => d.toLowerCase() === doc.linkedDocType.toLowerCase() || d.toLowerCase() === doc.name.toLowerCase()
-    );
+  const fallbackRules = !commonRules ? await prisma.documentRequirementRule.findFirst({
+      where: { ruleType: 'BUSINESS_TYPE', businessType: 'manufacturer' }
+  }) : null;
 
-    items.push({
-      title: doc.name,
-      description: doc.description,
-      category: 'registration',
-      checklistType: 'common',
-      priority: 'medium',
-      linkedDocType: doc.linkedDocType,
-      docStatus: isAvailable ? 'available' : 'missing',
-    });
-  }
+  const activeCommonRules = commonRules || fallbackRules;
 
-  // --- Section 2: Product/Category Specific Documents ---
+  if (activeCommonRules) {
+    for (const doc of activeCommonRules.documents) {
+        if (seenNames.has(doc.name.toLowerCase())) continue;
+        seenNames.add(doc.name.toLowerCase());
+        
+        const isAvailable = availableDocs.some(
+            (d) => d.toLowerCase() === (doc.linkedDocType || '').toLowerCase() || d.toLowerCase() === doc.name.toLowerCase()
+        );
 
-  // 2a. From HS Code → product-specific documents
-  const hsResolved = resolveHSCode(input.hsCode);
-  if (hsResolved.productCategory) {
-    const productDocs = PRODUCT_SPECIFIC_DOCUMENTS[hsResolved.productCategory] || [];
-    for (const docName of productDocs) {
-      addSpecificDoc(docName, input, availableDocs, seenNames, items);
+        items.push({
+            title: doc.name,
+            description: doc.description || '',
+            category: 'registration',
+            checklistType: 'common',
+            priority: 'medium',
+            linkedDocType: doc.linkedDocType || '',
+            docStatus: isAvailable ? 'available' : 'missing',
+        });
     }
   }
 
-  // 2b. From Business Category → category documents
-  const categoryDocs = CATEGORY_DOCUMENTS[input.businessCategory] || [];
-  for (const docName of categoryDocs) {
-    addSpecificDoc(docName, input, availableDocs, seenNames, items);
-  }
-
-  // 2c. From HS-resolved business category (if different from user's category)
-  if (hsResolved.businessCategory && hsResolved.businessCategory !== input.businessCategory) {
-    const hsBasedCategoryDocs = CATEGORY_DOCUMENTS[hsResolved.businessCategory] || [];
-    for (const docName of hsBasedCategoryDocs) {
-      addSpecificDoc(docName, input, availableDocs, seenNames, items);
-    }
-  }
-
-  // 2d. Country-specific documents
-  const primaryCountryDocs = getCountryImportDocuments(input.targetCountry, input.businessCategory);
-  const hsCountryDocs = hsResolved.businessCategory && hsResolved.businessCategory !== input.businessCategory 
-      ? getCountryImportDocuments(input.targetCountry, hsResolved.businessCategory) 
-      : [];
-      
-  const countryDocs = Array.from(new Set([...primaryCountryDocs, ...hsCountryDocs]));
-  
-  for (const docName of countryDocs) {
-    addSpecificDoc(docName, input, availableDocs, seenNames, items);
-  }
-
-  // 2e. Conditional rules (category + country combination)
-  const conditionalDocs = CONDITIONAL_RULES
-    .filter((rule) => {
-      const matchCategory = hsResolved.productCategory === rule.category ||
-        input.businessCategory.toLowerCase().includes(rule.category.toLowerCase());
-      const matchCountry = input.targetCountry.toLowerCase().includes(rule.country.toLowerCase());
-      return matchCategory && matchCountry;
+  const [productRules, categoryRules, hsCategoryRules, allCountryRules] = await Promise.all([
+    hsResolved.productCategory ? prisma.documentRequirementRule.findFirst({
+        where: { ruleType: 'PRODUCT_SPECIFIC', productType: hsResolved.productCategory }
+    }) : Promise.resolve(null),
+    prisma.documentRequirementRule.findFirst({
+        where: { ruleType: 'CATEGORY', category: input.businessCategory }
+    }),
+    (hsResolved.businessCategory && hsResolved.businessCategory !== input.businessCategory) ? prisma.documentRequirementRule.findFirst({
+        where: { ruleType: 'CATEGORY', category: hsResolved.businessCategory }
+    }) : Promise.resolve(null),
+    prisma.documentRequirementRule.findMany({
+        where: { ruleType: 'COUNTRY_SPECIFIC' }
     })
-    .flatMap((rule) => rule.documents);
+  ]);
 
-  for (const docName of conditionalDocs) {
-    addSpecificDoc(docName, input, availableDocs, seenNames, items);
+  if (productRules) {
+      for (const doc of productRules.documents) addSpecificDoc(doc.name, input, availableDocs, seenNames, items);
+  }
+  if (categoryRules) {
+      for (const doc of categoryRules.documents) addSpecificDoc(doc.name, input, availableDocs, seenNames, items);
+  }
+  if (hsCategoryRules) {
+      for (const doc of hsCategoryRules.documents) addSpecificDoc(doc.name, input, availableDocs, seenNames, items);
+  }
+
+  const countryMatches = allCountryRules.filter(rule => 
+    rule.country?.toLowerCase().includes(input.targetCountry.toLowerCase()) || 
+    input.targetCountry.toLowerCase().includes(rule.country?.toLowerCase() || '')
+  );
+
+  const matchedPrimary = countryMatches.filter(r => !r.category || r.category.toLowerCase().includes(input.businessCategory.toLowerCase()));
+  const matchedHS = hsResolved.businessCategory && hsResolved.businessCategory !== input.businessCategory ? 
+     countryMatches.filter(r => r.category && r.category.toLowerCase().includes(hsResolved.businessCategory!.toLowerCase())) : [];
+
+  for (const rule of [...matchedPrimary, ...matchedHS]) {
+      for (const doc of rule.documents) addSpecificDoc(doc.name, input, availableDocs, seenNames, items);
   }
 
   return items;
@@ -202,8 +180,6 @@ function addSpecificDoc(
   });
 }
 
-// ======= Business Type Key Mapper =======
-
 function mapBusinessTypeKey(businessType: string): string {
   const lower = businessType.toLowerCase();
   if (lower.includes('manufacturer')) return 'manufacturer';
@@ -212,14 +188,7 @@ function mapBusinessTypeKey(businessType: string): string {
   return 'manufacturer';
 }
 
-// ======= Legacy Functions (backward compat) =======
-
-/**
- * Legacy generateChecklist — wraps the new smart engine.
- * Used by onboarding API.
- */
-export function generateChecklist(data: OnboardingData): Array<ChecklistTemplate & { docStatus: string }> {
-  // Map old format to new smart format
+export async function generateChecklist(data: OnboardingData): Promise<Array<ChecklistTemplate & { docStatus: string }>> {
   const businessCategoryMap: Record<string, string> = {
     'food': 'Food / Agriculture',
     'chemicals': 'Chemicals',
@@ -240,18 +209,14 @@ export function generateChecklist(data: OnboardingData): Array<ChecklistTemplate
   });
 }
 
-/**
- * Legacy generateDynamicChecklist — wraps the new smart engine.
- * Used by profile API on save.
- */
-export function generateDynamicChecklist(
+export async function generateDynamicChecklist(
   hsCode: string,
   productName: string,
   country: string,
   availableDocs: string[] = [],
   businessType: string = 'manufacturer',
   businessCategory: string = 'Other',
-): Array<ChecklistTemplate & { docStatus: string }> {
+): Promise<Array<ChecklistTemplate & { docStatus: string }>> {
   return generateSmartChecklist({
     businessType,
     businessCategory,

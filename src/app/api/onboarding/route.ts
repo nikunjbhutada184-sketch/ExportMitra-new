@@ -146,7 +146,7 @@ export async function POST(request: Request) {
 
     // Generate checklists using the new smart engine
     // Business type drives common docs, business category drives specific docs
-    const checklistItems = generateChecklist({
+    const checklistItems = await generateChecklist({
       businessType,
       productCategory,
       industry: 'msme',

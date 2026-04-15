@@ -32,6 +32,14 @@ export default function LoginPage() {
       return;
     }
 
+    if (loginMode === 'email') {
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!emailRegex.test(identifier)) {
+        setError('Please enter a valid email address');
+        return;
+      }
+    }
+
     if (loginMode === 'phone' && identifier.length !== 10) {
       setError('Phone number must be exactly 10 digits');
       return;

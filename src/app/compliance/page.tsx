@@ -7,7 +7,7 @@ import {
   Upload, ChevronRight, Calendar
 } from 'lucide-react';
 import ProfileGate from '@/components/layout/ProfileGate';
-import { COUNTRY_IMPORT_DOCUMENTS } from '@/data/export-documents/countryDocuments';
+// import { COUNTRY_IMPORT_DOCUMENTS } from '@/data/export-documents/countryDocuments';
 
 interface ChecklistItem {
   id: string;
@@ -160,6 +160,7 @@ export default function CompliancePage() {
   const [selectedCountry, setSelectedCountry] = useState('');
   const [customCountry, setCustomCountry] = useState('');
   const [profileCountries, setProfileCountries] = useState<string[]>([]);
+  const [countryImportDocs, setCountryImportDocs] = useState<any[]>([]);
 
   // Local doc status tracking for static lists (benefit + recurring + country)
   const [localStatuses, setLocalStatuses] = useState<Record<string, string>>({});
@@ -173,9 +174,11 @@ export default function CompliancePage() {
     Promise.all([
       fetch('/api/checklist').then((r) => r.json()),
       fetch('/api/profile').then((r) => r.json()),
+      fetch('/api/country-documents').then((r) => r.json()),
     ])
-      .then(([checklistData, profileRes]) => {
+      .then(([checklistData, profileRes, countryDocsRes]) => {
         setItems(checklistData.items || []);
+        if (countryDocsRes?.data) setCountryImportDocs(countryDocsRes.data);
         const profile = profileRes.profile;
         setProfileData(profile);
         if (profile?.targetCountries) {
@@ -441,7 +444,7 @@ export default function CompliancePage() {
   // ---- Country docs for selected country ----
   const activeCountry = selectedCountry === '__other__' ? customCountry : selectedCountry;
   const countryDocs = activeCountry
-    ? COUNTRY_IMPORT_DOCUMENTS.filter(
+    ? countryImportDocs.filter(
         (rule) => rule.country.toLowerCase() === activeCountry.toLowerCase() ||
           activeCountry.toLowerCase().includes(rule.country.toLowerCase()) ||
           rule.country.toLowerCase().includes(activeCountry.toLowerCase())
@@ -450,7 +453,7 @@ export default function CompliancePage() {
   const countryDocNames = Array.from(new Set(countryDocs.flatMap((rule) => rule.documents)));
 
   // ---- Available countries from dataset ----
-  const availableCountries = Array.from(new Set(COUNTRY_IMPORT_DOCUMENTS.map(r => r.country)));
+  const availableCountries = Array.from(new Set(countryImportDocs.map(r => r.country)));
 
   // ---- Tabs config ----
   const tabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [

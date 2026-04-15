@@ -38,6 +38,12 @@ export default function SignupPage() {
       return;
     }
 
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(form.email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
     // Validate phone
     if (form.phone.length !== 10) {
       setError('Phone number must be exactly 10 digits');

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { hashPassword, createSession } from '@/lib/auth';
+import { validatePassword } from '@/lib/validation';
 
 export async function POST(request: Request) {
   try {
@@ -8,6 +9,17 @@ export async function POST(request: Request) {
 
     if (!name || !email || !password || !phone) {
       return NextResponse.json({ error: 'Name, email, phone, and password are required' }, { status: 400 });
+    }
+
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(email)) {
+      return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
+    }
+
+    // New: Password complexity validation
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.isValid) {
+      return NextResponse.json({ error: passwordCheck.error }, { status: 400 });
     }
 
     // Validate phone: exactly 10 digits

@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = getExportDocuments(hsCode, productName, country);
+    const result = await getExportDocuments(hsCode, productName, country);
 
     return NextResponse.json(result, { status: 200 });
   } catch (error) {

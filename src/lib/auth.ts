@@ -20,8 +20,13 @@ export interface SessionUser {
   avatar: string | null;
 }
 
+const JWT_SECRET_STRING = process.env.JWT_SECRET;
+if (!JWT_SECRET_STRING && process.env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET environment variable is not set in production!');
+}
+
 const SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'fallback-secret-for-development-only-do-not-use-in-prod-xyz123'
+  JWT_SECRET_STRING || 'fallback-secret-for-development-only-do-not-use-in-prod-xyz123'
 );
 const SESSION_EXPIRATION_DAYS = 7; // Industry standard for seamless web login without refresh-token overhead
 
@@ -37,7 +42,7 @@ export async function createSession(user: SessionUser): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set('session', token, {
     httpOnly: true, // Prevents JavaScript XSS attacks
-    secure: false, // Explicitly false so it works over HTTP local IP Addresses (e.g. 10.20.x.x)
+    secure: process.env.NODE_ENV === 'production', // Use secure cookies in production only (requires HTTPS)
     sameSite: 'lax', // Protects against CSRF
     maxAge: 60 * 60 * 24 * SESSION_EXPIRATION_DAYS,
     path: '/',

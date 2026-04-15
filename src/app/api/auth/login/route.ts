@@ -20,21 +20,29 @@ export async function POST(request: Request) {
     let user = null;
 
     if (isEmail) {
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!emailRegex.test(identifier)) {
+        return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
+      }
       user = await prisma.user.findUnique({ where: { email: identifier } });
     } else if (isPhone) {
       const cleanPhone = identifier.replace(/[^0-9]/g, '');
       user = await prisma.user.findFirst({ where: { phone: cleanPhone } });
     } else {
+      // For malformed input, we can still be specific or generic
       return NextResponse.json({ error: 'Please enter a valid email or 10-digit phone number' }, { status: 400 });
     }
 
+    // Standardized generic error to prevent account enumeration
+    const genericError = 'Invalid email/phone or password';
+
     if (!user) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+      return NextResponse.json({ error: genericError }, { status: 401 });
     }
 
     const isValid = await verifyPassword(password, user.password);
     if (!isValid) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+      return NextResponse.json({ error: genericError }, { status: 401 });
     }
 
     await createSession({
